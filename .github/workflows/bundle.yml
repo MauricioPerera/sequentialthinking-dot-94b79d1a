@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
+          ref: 'a37138e03e504a75434c094107946f5441164c8e'
           path: pack
           persist-credentials: false
       - id: resolve
@@ -43,7 +43,7 @@ jobs:
 
   build:
     needs: check
-    if: needs.check.outputs.changed == 'true'
+    if: needs.check.outputs.changed == 'true' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
+          ref: 'a37138e03e504a75434c094107946f5441164c8e'
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
@@ -88,17 +88,17 @@ jobs:
 
   validate:
     needs: [check, build]
-    uses: MauricioPerera/mcp-pack/.github/workflows/native.yml@0221e70dd7d0cd003a0ccf4bf177c04670891ff1
+    uses: MauricioPerera/mcp-pack/.github/workflows/native.yml@a37138e03e504a75434c094107946f5441164c8e
     with:
       artifact_id: ${{ needs.build.outputs.artifact_id }}
-      pack_sha: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
+      pack_sha: 'a37138e03e504a75434c094107946f5441164c8e'
       source: 'https://github.com/modelcontextprotocol/servers'
       revision: ${{ needs.check.outputs.revision }}
       subdir: 'src/sequentialthinking'
 
   publish:
     needs: [check, build, validate]
-    if: success() && needs.build.result == 'success' && needs.validate.result == 'success'
+    if: success() && needs.check.outputs.changed == 'true' && needs.build.result == 'success' && needs.validate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
+          ref: 'a37138e03e504a75434c094107946f5441164c8e'
           persist-credentials: false
           path: pack
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
