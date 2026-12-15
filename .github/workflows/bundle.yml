@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: 'a37138e03e504a75434c094107946f5441164c8e'
+          ref: 'b1617970ce74fc22505a91656b4db8c478d2338a'
           path: pack
           persist-credentials: false
       - id: resolve
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: 'a37138e03e504a75434c094107946f5441164c8e'
+          ref: 'b1617970ce74fc22505a91656b4db8c478d2338a'
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
@@ -88,10 +88,10 @@ jobs:
 
   validate:
     needs: [check, build]
-    uses: MauricioPerera/mcp-pack/.github/workflows/native.yml@a37138e03e504a75434c094107946f5441164c8e
+    uses: MauricioPerera/mcp-pack/.github/workflows/native.yml@b1617970ce74fc22505a91656b4db8c478d2338a
     with:
       artifact_id: ${{ needs.build.outputs.artifact_id }}
-      pack_sha: 'a37138e03e504a75434c094107946f5441164c8e'
+      pack_sha: 'b1617970ce74fc22505a91656b4db8c478d2338a'
       source: 'https://github.com/modelcontextprotocol/servers'
       revision: ${{ needs.check.outputs.revision }}
       subdir: 'src/sequentialthinking'
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: 'a37138e03e504a75434c094107946f5441164c8e'
+          ref: 'b1617970ce74fc22505a91656b4db8c478d2338a'
           persist-credentials: false
           path: pack
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
