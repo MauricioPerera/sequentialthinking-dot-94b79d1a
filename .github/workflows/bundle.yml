@@ -3,14 +3,47 @@ on:
   push:
     paths: ['.github/workflows/bundle.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
 permissions:
   contents: read
 concurrency:
   group: mcp-pack
   cancel-in-progress: false
 jobs:
-  build:
+  check:
     if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.resolve.outputs.changed }}
+      revision: ${{ steps.resolve.outputs.revision }}
+      previous: ${{ steps.resolve.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: published
+          sparse-checkout: /manifest.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: MauricioPerera/mcp-pack
+          ref: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
+          path: pack
+          persist-credentials: false
+      - id: resolve
+        env:
+          SOURCE: 'https://github.com/modelcontextprotocol/servers'
+          INITIAL: '2d18c2308dfb2c751bc31498edfbefe103849b7c'
+          SUBDIR: 'src/sequentialthinking'
+          BRANCH: ''
+          GIT_TERMINAL_PROMPT: '0'
+        run: python3 -I pack/automation/upstream.py
+
+  build:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -19,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: '51ff6d6b892dfefd9817041950e8bd2e2e6d5202'
+          ref: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
@@ -27,7 +60,7 @@ jobs:
           cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           package-manager-cache: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
@@ -35,9 +68,10 @@ jobs:
       - name: Package pinned public source and test stdio
         env:
           SOURCE: 'https://github.com/modelcontextprotocol/servers'
-          REVISION: '2d18c2308dfb2c751bc31498edfbefe103849b7c'
+          REVISION: ${{ needs.check.outputs.revision }}
           SUBDIR: 'src/sequentialthinking'
           GIT_TERMINAL_PROMPT: '0'
+          TZ: UTC
         run: |
           python3 pack.py build "$SOURCE" --ref "$REVISION" --subdir "$SUBDIR" -o dist/bundle
           python3 pack.py verify dist/bundle
@@ -53,17 +87,17 @@ jobs:
           compression-level: 0
 
   validate:
-    needs: build
-    uses: MauricioPerera/mcp-pack/.github/workflows/native.yml@51ff6d6b892dfefd9817041950e8bd2e2e6d5202
+    needs: [check, build]
+    uses: MauricioPerera/mcp-pack/.github/workflows/native.yml@0221e70dd7d0cd003a0ccf4bf177c04670891ff1
     with:
       artifact_id: ${{ needs.build.outputs.artifact_id }}
-      pack_sha: '51ff6d6b892dfefd9817041950e8bd2e2e6d5202'
+      pack_sha: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
       source: 'https://github.com/modelcontextprotocol/servers'
-      revision: '2d18c2308dfb2c751bc31498edfbefe103849b7c'
+      revision: ${{ needs.check.outputs.revision }}
       subdir: 'src/sequentialthinking'
 
   publish:
-    needs: [build, validate]
+    needs: [check, build, validate]
     if: success() && needs.build.result == 'success' && needs.validate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -76,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: MauricioPerera/mcp-pack
-          ref: '51ff6d6b892dfefd9817041950e8bd2e2e6d5202'
+          ref: '0221e70dd7d0cd003a0ccf4bf177c04670891ff1'
           persist-credentials: false
           path: pack
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -88,13 +122,15 @@ jobs:
       - name: Validate artifact without running it and publish to this repository
         env:
           SOURCE: 'https://github.com/modelcontextprotocol/servers'
-          REVISION: '2d18c2308dfb2c751bc31498edfbefe103849b7c'
+          REVISION: ${{ needs.check.outputs.revision }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
+          SUBDIR: 'src/sequentialthinking'
         run: |
           python3 -I pack/automation/stage.py incoming target
           cd target
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f -- mcp bin tools licenses .gitattributes manifest.json catalog.json SHA256SUMS AGENTS.md README.md
+          git add -f -A -- mcp bin tools licenses .gitattributes manifest.json catalog.json SHA256SUMS AGENTS.md README.md
           git commit -m "Publish verified stdio bundle for $SOURCE at $REVISION"
           git push origin "HEAD:$GITHUB_REF"
           echo "Ready for Dot: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
